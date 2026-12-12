@@ -71,8 +71,7 @@ public class MainActivity extends Activity {
         try {
             Planner.scheduleJob(this);
         } catch (Throwable t) {
-            showError("Erreur au démarrage (tâche de fond) :", trace(t));
-            return;
+            toast("Tâche de fond non lancée : " + t.getMessage());
         }
         try {
             build();
@@ -188,7 +187,7 @@ public class MainActivity extends Activity {
         planView.setTextSize(16);
         root.addView(planView);
         button("Recalculer maintenant", v -> recompute());
-        button("Tester : lancer la navigation comme en montant en voiture", v ->
+        button("Tester : lancer la navigation vers la prochaine destination", v ->
                 new Thread(() -> {
                     String s = CarReceiver.startNav(getApplicationContext());
                     runOnUiThread(() -> toast(s));

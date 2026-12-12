@@ -35,6 +35,11 @@ final class Routing {
 
     /** Adresse texte → coordonnées {lat, lon}, ou null si introuvable. */
     static double[] geocode(Context c, String address) {
+        String cached = Prefs.get(c).getString("geo_" + address, null);
+        if (cached != null) {
+            String[] p = cached.split(",");
+            return new double[]{Double.parseDouble(p[0]), Double.parseDouble(p[1])};
+        }
         if (!Geocoder.isPresent()) return null;
         String q = address;
         if (!q.toLowerCase(Locale.FRANCE).contains("france")) q = q + ", France";
@@ -42,7 +47,10 @@ final class Routing {
             @SuppressWarnings("deprecation")
             List<Address> res = new Geocoder(c, Locale.FRANCE).getFromLocationName(q, 1);
             if (res != null && !res.isEmpty()) {
-                return new double[]{res.get(0).getLatitude(), res.get(0).getLongitude()};
+                double lat = res.get(0).getLatitude(), lon = res.get(0).getLongitude();
+                Prefs.get(c).edit().putString("geo_" + address,
+                        String.format(Locale.US, "%.6f,%.6f", lat, lon)).apply();
+                return new double[]{lat, lon};
             }
         } catch (Exception ignored) {
         }
