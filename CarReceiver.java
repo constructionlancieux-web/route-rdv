@@ -50,17 +50,17 @@ public class CarReceiver extends BroadcastReceiver {
         return i.getParcelableExtra(BluetoothDevice.EXTRA_DEVICE);
     }
 
-    /** Prochaine destination pas encore faite (même si ce n'est pas encore l'heure) → Waze / Maps. */
+    /** Destination en cours (premier RDV du jour pas encore fait) → Waze / Maps. */
     static String startNav(Context c) {
-        Planner.checkArrival(c, Routing.here(c));   // déjà sur place ? → on passe au RDV suivant
-        Rdv rdv = Rdv.current(c, System.currentTimeMillis(), Planner.DAY_H);
-        if (rdv == null) return "Aucun RDV avec adresse à venir dans les 14 h → rien à lancer.";
+        Rdv rdv = Rdv.current(c);
+        if (rdv == null) return "Aucun RDV avec adresse restant aujourd'hui → rien à lancer.";
         double[] dest = Routing.geocode(c, rdv.address);
         Intent nav = Nav.intent(c, rdv.address, dest);
         boolean ok = Nav.launch(c, nav);
-        Notif.show(c, Notif.ID_NAV, ok ? "Navigation lancée" : "Prêt à partir",
-                "RDV « " + rdv.title + " » à " + rdv.hour() + " — " + rdv.address
-                        + (ok ? "" : "\nTouche pour lancer la navigation."), nav);
+        if (!ok) {
+            Notif.show(c, Notif.ID_NAV, "Prêt à partir : " + rdv.title + " (" + rdv.hour() + ")",
+                    rdv.address + "\nTouche pour lancer la navigation.", nav);
+        }
         new Thread(() -> Planner.plan(c)).start();
         return (ok ? "Navigation lancée" : "Navigation NON lancée (autorisation « Afficher par-dessus » manquante) → notification")
                 + (dest == null ? " via Google Maps (adresse non localisée) : " : " via Waze : ")

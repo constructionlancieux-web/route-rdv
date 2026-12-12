@@ -30,6 +30,7 @@ import java.util.Set;
 public class MainActivity extends Activity {
     private LinearLayout root;
     private TextView planView;
+    private TextView dayView;
 
     @Override
     protected void onCreate(Bundle b) {
@@ -187,6 +188,42 @@ public class MainActivity extends Activity {
         planView.setTextSize(16);
         root.addView(planView);
         button("Recalculer maintenant", v -> recompute());
+        header("Mes RDV du jour (dans l'ordre)");
+        dayView = new TextView(this);
+        dayView.setTextSize(15);
+        dayView.setText("Lecture de l'agenda…");
+        root.addView(dayView);
+        new Thread(() -> {
+            java.util.List<Rdv> list = Rdv.today(getApplicationContext());
+            Rdv cur = Rdv.current(getApplicationContext());
+            StringBuilder sb = new StringBuilder();
+            for (Rdv r : list) {
+                sb.append(r.done(getApplicationContext()) ? "✅ " : (cur != null && cur.key().equals(r.key()) ? "➡️ " : "⬜ "))
+                        .append(r.hour()).append("  ").append(r.title).append("\n     ").append(r.address).append("\n");
+            }
+            String txt = list.isEmpty() ? "Aucun RDV avec adresse aujourd'hui dans l'agenda du téléphone." : sb.toString();
+            runOnUiThread(() -> { if (dayView != null) dayView.setText(txt); });
+        }).start();
+        button("✓ RDV en cours fait → passer au suivant", v -> new Thread(() -> {
+            Rdv cur = Rdv.current(getApplicationContext());
+            if (cur != null) {
+                cur.markDone(getApplicationContext());
+                Prefs.log(getApplicationContext(), "« " + cur.title + " » fait (depuis l'appli)");
+            }
+            Planner.refresh(getApplicationContext(), true);
+            runOnUiThread(() -> { build(); refreshPlan(); });
+        }).start());
+        button("Recommencer la journée (tout remettre à faire)", v -> {
+            android.content.SharedPreferences.Editor ed = Prefs.get(this).edit();
+            for (String k : Prefs.get(this).getAll().keySet()) {
+                if (k.startsWith("done_fait_") || k.startsWith("done_demande_") || k.equals("day")) ed.remove(k);
+            }
+            ed.putString("day", new java.text.SimpleDateFormat("yyyyMMdd", java.util.Locale.FRANCE)
+                    .format(new java.util.Date())).commit();
+            Prefs.log(this, "Journée remise à zéro");
+            build();
+            recompute();
+        });
         header("5. Journal (ce qui s'est passé)");
         TextView jv = new TextView(this);
         jv.setTextSize(13);
