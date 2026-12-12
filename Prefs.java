@@ -39,6 +39,23 @@ final class Prefs {
         get(c).edit().putBoolean("done_" + key, true).apply();
     }
 
+    /** Journal des derniers événements (pour comprendre ce qui s'est passé dans la voiture). */
+    static synchronized void log(Context c, String msg) {
+        String t = new java.text.SimpleDateFormat("dd/MM HH:mm:ss", java.util.Locale.FRANCE)
+                .format(new java.util.Date());
+        String old = get(c).getString("journal", "");
+        String all = t + "  " + msg + "\n" + old;
+        String[] lines = all.split("\n");
+        StringBuilder sb = new StringBuilder();
+        for (int i = 0; i < Math.min(40, lines.length); i++) sb.append(lines[i]).append("\n");
+        get(c).edit().putString("journal", sb.toString()).commit();
+    }
+
+    static String journal(Context c) {
+        String j = get(c).getString("journal", "");
+        return j.isEmpty() ? "Rien pour l'instant." : j;
+    }
+
     static void setLastPlan(Context c, String txt) {
         get(c).edit().putString("lastPlan", txt).apply();
     }

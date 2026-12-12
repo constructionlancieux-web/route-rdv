@@ -187,9 +187,16 @@ public class MainActivity extends Activity {
         planView.setTextSize(16);
         root.addView(planView);
         button("Recalculer maintenant", v -> recompute());
+        header("5. Journal (ce qui s'est passé)");
+        TextView jv = new TextView(this);
+        jv.setTextSize(13);
+        jv.setTextIsSelectable(true);
+        jv.setText(Prefs.journal(this));
+        root.addView(jv);
         button("Tester : lancer la navigation vers la prochaine destination", v ->
                 new Thread(() -> {
                     String s = CarReceiver.startNav(getApplicationContext());
+                    Prefs.log(getApplicationContext(), "Test : " + s);
                     runOnUiThread(() -> toast(s));
                 }).start());
     }

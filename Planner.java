@@ -60,6 +60,7 @@ final class Planner {
             float[] dist = new float[1];
             Location.distanceBetween(here.getLatitude(), here.getLongitude(), d[0], d[1], dist);
             if (dist[0] <= ARRIVED_M) {
+                Prefs.log(c, "Arrivé à « " + r.title + " » → passage au RDV suivant");
                 Prefs.markDone(c, "arrived_" + r.key());
                 arrived = r;
             }
@@ -164,6 +165,7 @@ final class Planner {
         if (departure <= now + MIN) {
             if (!Prefs.done(c, "depart_" + rdv.key())) {
                 Prefs.markDone(c, "depart_" + rdv.key());
+                Prefs.log(c, "Alerte « Il est temps de partir » pour « " + rdv.title + " »");
                 String late = departure < now - 5 * MIN
                         ? "Tu es déjà en retard de " + Math.round((now - departure) / 60_000f) + " min. "
                         : "";
