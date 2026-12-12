@@ -35,14 +35,51 @@ public class MainActivity extends Activity {
     protected void onCreate(Bundle b) {
         super.onCreate(b);
         setTitle("Route RDV");
+        Thread.UncaughtExceptionHandler prev = Thread.getDefaultUncaughtExceptionHandler();
+        Thread.setDefaultUncaughtExceptionHandler((th, ex) -> {
+            Prefs.get(getApplicationContext()).edit().putString("crash", trace(ex)).commit();
+            if (prev != null) prev.uncaughtException(th, ex);
+        });
+    }
+
+    private static String trace(Throwable t) {
+        java.io.StringWriter sw = new java.io.StringWriter();
+        t.printStackTrace(new java.io.PrintWriter(sw));
+        return sw.toString();
+    }
+
+    /** Affiche l'erreur à l'écran au lieu de fermer l'appli. */
+    private void showError(String title, String txt) {
+        ScrollView sv = new ScrollView(this);
+        TextView tv = new TextView(this);
+        tv.setTextIsSelectable(true);
+        tv.setPadding(dp(16), dp(16), dp(16), dp(16));
+        tv.setText(title + "\n\nFais une capture d'écran et envoie-la à Claude.\n\n" + txt);
+        sv.addView(tv);
+        setContentView(sv);
     }
 
     @Override
     protected void onResume() {
         super.onResume();
-        Planner.scheduleJob(this);
-        build();
-        refreshPlan();
+        String crash = Prefs.get(this).getString("crash", null);
+        if (crash != null) {
+            Prefs.get(this).edit().remove("crash").apply();
+            showError("L'appli a planté la dernière fois :", crash);
+            return;
+        }
+        try {
+            Planner.scheduleJob(this);
+        } catch (Throwable t) {
+            showError("Erreur au démarrage (tâche de fond) :", trace(t));
+            return;
+        }
+        try {
+            build();
+            refreshPlan();
+        } catch (Throwable t) {
+            showError("Erreur à l'affichage :", trace(t));
+        }
     }
 
     private boolean has(String perm) {
@@ -173,8 +210,12 @@ public class MainActivity extends Activity {
     @Override
     public void onRequestPermissionsResult(int code, String[] perms, int[] res) {
         super.onRequestPermissionsResult(code, perms, res);
-        build();
-        refreshPlan();
+        try {
+            build();
+            refreshPlan();
+        } catch (Throwable t) {
+            showError("Erreur après les autorisations :", trace(t));
+        }
     }
 
     private void header(String t) {
