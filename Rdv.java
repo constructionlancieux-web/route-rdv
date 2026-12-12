@@ -39,7 +39,14 @@ final class Rdv {
     }
 
     String hour() {
-        return new SimpleDateFormat("HH'h'mm", Locale.FRANCE).format(new Date(begin));
+        return fmt(begin);
+    }
+
+    /** Heure affichée à l'heure de Paris, quel que soit le réglage du téléphone. */
+    static String fmt(long t) {
+        SimpleDateFormat f = new SimpleDateFormat("HH'h'mm", Locale.FRANCE);
+        f.setTimeZone(java.util.TimeZone.getTimeZone("Europe/Paris"));
+        return f.format(new Date(t));
     }
 
     boolean done(Context c) {
@@ -76,10 +83,14 @@ final class Rdv {
                 CalendarContract.Instances.ALL_DAY,
                 CalendarContract.Instances.VISIBLE,
                 CalendarContract.Instances.STATUS,
-                CalendarContract.Instances.SELF_ATTENDEE_STATUS
+                CalendarContract.Instances.SELF_ATTENDEE_STATUS,
+                CalendarContract.Instances.DTSTART,
+                CalendarContract.Instances.DTEND,
+                CalendarContract.Instances.RRULE,
+                CalendarContract.Instances.ORIGINAL_ID
         };
         try (Cursor cur = CalendarContract.Instances.query(c.getContentResolver(), proj,
-                day, day + 24 * 3600_000L)) {
+                day - 3 * 3600_000L, day + 27 * 3600_000L)) {
             if (cur == null) return out;
             while (cur.moveToNext()) {
                 String loc = cur.getString(2);
@@ -89,8 +100,24 @@ final class Rdv {
                 if (cur.getInt(7) == CalendarContract.Events.STATUS_CANCELED) continue;
                 if (cur.getInt(8) == CalendarContract.Attendees.ATTENDEE_STATUS_DECLINED) continue;
                 long begin = cur.getLong(3);
-                if (begin < day) continue;                              // commencé la veille
-                out.add(new Rdv(cur.getLong(0), cur.getString(1), loc, begin, cur.getLong(4)));
+                long end = cur.getLong(4);
+                // RDV non répétitif : on prend l'heure exacte de l'événement (DTSTART, en UTC),
+                // plus fiable que la table des occurrences (décalage de fuseau possible).
+                String rrule = cur.getString(11);
+                boolean single = (rrule == null || rrule.isEmpty()) && cur.isNull(12);
+                if (single && !cur.isNull(9)) {
+                    long dtstart = cur.getLong(9);
+                    if (dtstart != begin) {
+                        Prefs.logOnce(c, "tz_" + cur.getLong(0) + "_" + dtstart,
+                                "Correction d'heure pour « " + cur.getString(1) + " » : "
+                                        + fmt(begin) + " → " + fmt(dtstart)
+                                        + " (fuseau du téléphone : " + java.util.TimeZone.getDefault().getID() + ")");
+                    }
+                    end = cur.isNull(10) ? dtstart + (end - begin) : cur.getLong(10);
+                    begin = dtstart;
+                }
+                if (begin < day || begin >= day + 24 * 3600_000L) continue;   // pas aujourd'hui
+                out.add(new Rdv(cur.getLong(0), cur.getString(1), loc, begin, end));
             }
         } catch (SecurityException e) {
             return out;

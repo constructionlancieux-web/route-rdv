@@ -37,7 +37,7 @@ final class Planner {
     }
 
     static String hhmm(long t) {
-        return new SimpleDateFormat("HH'h'mm", Locale.FRANCE).format(new Date(t));
+        return Rdv.fmt(t);
     }
 
     static String plan(Context c) {

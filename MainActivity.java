@@ -225,6 +225,8 @@ public class MainActivity extends Activity {
             recompute();
         });
         header("5. Journal (ce qui s'est passé)");
+        text("Fuseau du téléphone : " + java.util.TimeZone.getDefault().getID()
+                + " — heure : " + Rdv.fmt(System.currentTimeMillis()) + " (Paris)");
         TextView jv = new TextView(this);
         jv.setTextSize(13);
         jv.setTextIsSelectable(true);

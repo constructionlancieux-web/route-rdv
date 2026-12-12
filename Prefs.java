@@ -51,6 +51,13 @@ final class Prefs {
         get(c).edit().putString("journal", sb.toString()).commit();
     }
 
+    /** N'écrit qu'une seule fois un message donné dans le journal. */
+    static void logOnce(Context c, String key, String msg) {
+        if (done(c, "log_" + key)) return;
+        markDone(c, "log_" + key);
+        log(c, msg);
+    }
+
     static String journal(Context c) {
         String j = get(c).getString("journal", "");
         return j.isEmpty() ? "Rien pour l'instant." : j;
