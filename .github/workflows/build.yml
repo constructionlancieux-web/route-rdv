@@ -1,0 +1,45 @@
+name: Construire l'APK
+on:
+  push:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Cle de signature (creee une seule fois)
+        run: |
+          if [ ! -f debug.keystore ]; then
+            keytool -genkeypair -keystore debug.keystore -storepass android -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Route RDV,C=FR"
+            git config user.name "github-actions"
+            git config user.email "github-actions@users.noreply.github.com"
+            git add debug.keystore
+            git commit -m "Cle de signature [skip ci]"
+            git push
+          fi
+      - name: Ranger les fichiers
+        run: |
+          mkdir -p app/src/main/java/fr/renaud/routerdv app/src/main/res/drawable app/src/main/res/values
+          mv *.java app/src/main/java/fr/renaud/routerdv/
+          mv AndroidManifest.xml app/src/main/
+          mv ic_launcher.xml ic_notif.xml app/src/main/res/drawable/
+          mv strings.xml app/src/main/res/values/
+          mv app.gradle app/build.gradle
+          mv debug.keystore app/
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.7'
+      - run: gradle assembleDebug --no-daemon
+      - run: cp app/build/outputs/apk/debug/app-debug.apk RouteRDV.apk
+      - uses: softprops/action-gh-release@v2
+        with:
+          tag_name: derniere-version
+          name: Route RDV (dernière version)
+          make_latest: true
+          files: RouteRDV.apk
